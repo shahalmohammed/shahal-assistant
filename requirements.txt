@@ -1,0 +1,17 @@
+# core
+numpy
+requests
+python-dotenv
+psutil
+# ears and voice
+faster-whisper
+sounddevice
+pyttsx3
+openwakeword
+onnxruntime
+# API + dashboard
+fastapi
+uvicorn[standard]
+# tests
+pytest
+httpx

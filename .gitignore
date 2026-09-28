@@ -1,0 +1,14 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Virtual environment
+.venv/
+
+# Local settings (copy .env.example to .env)
+.env
+
+# Trained wake word models
+models/*.onnx
+models/*.tflite

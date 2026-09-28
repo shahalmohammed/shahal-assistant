@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Assistant</title>
+<style>
+  :root {
+    --bg: #070b12; --panel: #0e1520; --line: #1c2a3b; --text: #d8e4f2; --muted: #6f8399;
+    --accent: #38d6ff; --think: #a78bfa; --speak: #34d399; --listen: #fbbf24; --bad: #f87171;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; background: radial-gradient(circle at 50% 0%, #0d1a2b, var(--bg) 60%);
+    color: var(--text); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+    display: flex; justify-content: center;
+  }
+  main { width: 100%; max-width: 760px; padding: 24px 16px; display: flex; flex-direction: column; gap: 20px; height: 100vh; }
+  header { display: flex; align-items: center; gap: 20px; }
+  .orb {
+    --c: var(--accent); width: 84px; height: 84px; border-radius: 50%; flex: none;
+    background: radial-gradient(circle at 35% 35%, #fff 0 6%, var(--c) 30%, transparent 72%);
+    box-shadow: 0 0 40px -6px var(--c), inset 0 0 20px var(--c); opacity: .75;
+    transition: --c .3s, box-shadow .3s, opacity .3s;
+  }
+  .orb.listening { --c: var(--listen); opacity: 1; animation: pulse 1s ease-in-out infinite; }
+  .orb.thinking  { --c: var(--think);  opacity: 1; animation: spin 1.4s linear infinite; }
+  .orb.speaking  { --c: var(--speak);  opacity: 1; animation: pulse .5s ease-in-out infinite; }
+  @keyframes pulse { 50% { transform: scale(1.08); } }
+  @keyframes spin { to { transform: rotate(360deg) scale(1.03); } }
+  h1 { margin: 0; font-size: 26px; letter-spacing: .12em; text-transform: uppercase; }
+  .state { color: var(--muted); font-size: 13px; letter-spacing: .08em; text-transform: uppercase; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .chip { font-size: 12px; padding: 2px 10px; border: 1px solid var(--line); border-radius: 99px; color: var(--muted); }
+  .chip.on { color: var(--speak); border-color: #1f5a47; }
+  .chip.off { color: var(--bad); border-color: #5a2626; }
+  #log {
+    flex: 1; overflow-y: auto; background: var(--panel); border: 1px solid var(--line);
+    border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 10px;
+  }
+  .msg { max-width: 85%; padding: 8px 12px; border-radius: 12px; white-space: pre-wrap; word-wrap: break-word; }
+  .user { align-self: flex-end; background: #16304a; }
+  .assistant { align-self: flex-start; background: #11222f; border: 1px solid #16394d; }
+  .tool, .log { align-self: center; font-size: 12px; color: var(--muted); font-family: ui-monospace, Consolas, monospace; text-align: center; }
+  .empty { margin: auto; color: var(--muted); text-align: center; }
+  form { display: flex; gap: 8px; }
+  input[type=text] {
+    flex: 1; min-width: 0; background: var(--panel); color: var(--text); border: 1px solid var(--line);
+    border-radius: 10px; padding: 12px 14px; font: inherit; outline: none;
+  }
+  input[type=text]:focus { border-color: var(--accent); }
+  button {
+    background: var(--accent); color: #04121c; border: 0; border-radius: 10px; padding: 0 18px;
+    font: inherit; font-weight: 600; cursor: pointer;
+  }
+  button.ghost { background: transparent; color: var(--muted); border: 1px solid var(--line); }
+  label { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div id="orb" class="orb"></div>
+    <div>
+      <h1 id="name">Assistant</h1>
+      <div id="state" class="state">connecting…</div>
+      <div class="chips">
+        <span id="chip-voice" class="chip">voice</span>
+        <span id="chip-model" class="chip">model</span>
+        <span id="chip-wake" class="chip">wake</span>
+        <span id="chip-timers" class="chip" hidden></span>
+      </div>
+    </div>
+  </header>
+
+  <section id="log"><div class="empty" id="empty">Say the wake phrase, or type below.</div></section>
+
+  <form id="form">
+    <input id="text" type="text" placeholder="Type a command…" autocomplete="off">
+    <label><input id="speak" type="checkbox" checked> speak</label>
+    <button type="submit">Send</button>
+    <button type="button" class="ghost" id="reset" title="Forget conversation">Reset</button>
+  </form>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+let name = "Assistant";
+
+function add(cls, text) {
+  $("empty")?.remove();
+  const div = document.createElement("div");
+  div.className = "msg " + cls;
+  div.textContent = text;
+  $("log").appendChild(div);
+  $("log").scrollTop = $("log").scrollHeight;
+}
+
+function setState(value) {
+  $("orb").className = "orb " + value;
+  $("state").textContent = value === "idle" ? "standing by" : value + "…";
+}
+
+function applyStatus(s) {
+  name = s.name;
+  document.title = s.name;
+  $("name").textContent = s.name;
+  setState(s.state);
+  $("chip-model").textContent = s.model;
+  $("chip-wake").textContent = `"${s.wake_phrase}"` + (s.wake_backend ? ` · ${s.wake_backend}` : "");
+  $("chip-voice").textContent = s.voice_active ? "mic on" : "mic off";
+  $("chip-voice").className = "chip " + (s.voice_active ? "on" : "off");
+  const t = s.timers || [];
+  $("chip-timers").hidden = !t.length;
+  $("chip-timers").textContent = t.map(x => `⏱ ${x.label} ${Math.floor(x.seconds_left / 60)}:${String(x.seconds_left % 60).padStart(2, "0")}`).join("  ");
+}
+
+async function refresh() {
+  try { applyStatus(await (await fetch("/api/status")).json()); } catch {}
+}
+
+function connect() {
+  const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
+  ws.onmessage = e => {
+    const ev = JSON.parse(e.data);
+    if (ev.type === "status") applyStatus(ev);
+    else if (ev.type === "state") setState(ev.value);
+    else if (ev.type === "transcript") add(ev.role, ev.text);
+    else if (ev.type === "tool") { add("tool", `⚙ ${ev.name} → ${ev.result}`); refresh(); }
+    else if (ev.type === "log") { add("log", ev.message); refresh(); }
+  };
+  ws.onclose = () => { $("state").textContent = "disconnected, retrying…"; setTimeout(connect, 2000); };
+}
+
+$("form").onsubmit = async e => {
+  e.preventDefault();
+  const text = $("text").value.trim();
+  if (!text) return;
+  $("text").value = "";
+  try {
+    const r = await fetch("/api/ask", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text, speak: $("speak").checked }),
+    });
+    if (!r.ok) add("log", "Request failed: " + r.status);
+  } catch (err) { add("log", "Can't reach the assistant."); }
+};
+
+$("reset").onclick = async () => {
+  await fetch("/api/reset", { method: "POST" });
+  add("log", "Conversation cleared.");
+};
+
+connect();
+setInterval(refresh, 1000);
+</script>
+</body>
+</html>
